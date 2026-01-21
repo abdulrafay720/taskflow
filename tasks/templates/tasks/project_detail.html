@@ -1,0 +1,237 @@
+{% extends 'tasks/base.html' %}
+
+{% block title %}{{ project.name }} - TaskFlow{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
+    <!-- Project Header -->
+    <div class="bg-white shadow-md">
+        <div class="max-w-full mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-900">{{ project.name }}</h1>
+                    <p class="text-gray-600 text-sm">{{ project.description }}</p>
+                </div>
+                <div class="flex items-center space-x-3">
+                    <a href="{% url 'create_list' project.id %}" 
+                       class="px-5 py-2.5 bg-emerald-600 text-white font-semibold rounded-lg hover:bg-emerald-700 transition duration-200 shadow-md hover:shadow-lg flex items-center space-x-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                        </svg>
+                        <span>Add List</span>
+                    </a>
+                    <a href="{% url 'invite_member' project.id %}" 
+                       class="px-5 py-2.5 bg-purple-600 text-white font-semibold rounded-lg hover:bg-purple-700 transition duration-200 shadow-md hover:shadow-lg flex items-center space-x-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"></path>
+                        </svg>
+                        <span>Invite Member</span>
+                    </a>
+                    {% if is_owner %}
+                    <a href="{% url 'edit_project' project.id %}" 
+                       class="px-5 py-2.5 bg-gray-100 text-gray-700 font-semibold rounded-lg hover:bg-gray-200 transition duration-200 border border-gray-300 flex items-center space-x-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                        </svg>
+                        <span>Edit</span>
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <!-- Members Preview -->
+            <div class="mt-4 flex items-center space-x-2">
+                <span class="text-sm text-gray-600">Members:</span>
+                {% for member in members|slice:":5" %}
+                <span class="inline-flex items-center justify-center h-8 w-8 rounded-full bg-blue-500 text-white text-xs font-semibold">
+                    {{ member.user.username|slice:":2"|upper }}
+                </span>
+                {% endfor %}
+                {% if members.count > 5 %}
+                <span class="text-sm text-gray-600">+{{ members.count|add:"-5" }} more</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Task Lists Board -->
+    <div class="px-4 sm:px-6 lg:px-8 py-6">
+        <div class="flex space-x-4 overflow-x-auto pb-4">
+            {% for list in lists %}
+            <div class="flex-shrink-0 w-80 bg-gray-100 rounded-lg p-4 task-list" data-list-id="{{ list.id }}">
+                <!-- List Header -->
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-lg font-bold text-gray-900">{{ list.name }}</h2>
+                    <div class="flex items-center space-x-2">
+                        <a href="{% url 'create_task' list.id %}" 
+                           class="text-blue-600 hover:text-blue-700 transition">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                            </svg>
+                        </a>
+                        {% if user_role == 'admin' or is_owner %}
+                        <a href="{% url 'delete_list' list.id %}" 
+                           class="text-red-600 hover:text-red-700 transition"
+                           onclick="return confirm('Delete this list and all its tasks?')">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                            </svg>
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Tasks -->
+                <div class="space-y-3 min-h-[100px] task-container" data-list-id="{{ list.id }}">
+                    {% for task in list.tasks.all %}
+                    <div class="task-card bg-white rounded-lg p-4 shadow-sm cursor-move" 
+                         draggable="true" 
+                         data-task-id="{{ task.id }}">
+                        <a href="{% url 'task_detail' task.id %}" class="block">
+                            <h3 class="font-semibold text-gray-900 mb-2">{{ task.title }}</h3>
+                            
+                            {% if task.description %}
+                            <p class="text-sm text-gray-600 mb-2 line-clamp-2">{{ task.description }}</p>
+                            {% endif %}
+
+                            <div class="flex items-center justify-between text-xs">
+                                <div class="flex items-center space-x-2">
+                                    <!-- Priority Badge -->
+                                    {% if task.priority == 'high' %}
+                                    <span class="px-2 py-1 bg-red-100 text-red-800 rounded">High</span>
+                                    {% elif task.priority == 'medium' %}
+                                    <span class="px-2 py-1 bg-yellow-100 text-yellow-800 rounded">Medium</span>
+                                    {% else %}
+                                    <span class="px-2 py-1 bg-green-100 text-green-800 rounded">Low</span>
+                                    {% endif %}
+
+                                    <!-- Assigned User -->
+                                    {% if task.assigned_to %}
+                                    <span class="inline-flex items-center justify-center h-6 w-6 rounded-full bg-blue-500 text-white text-xs">
+                                        {{ task.assigned_to.username|slice:":2"|upper }}
+                                    </span>
+                                    {% endif %}
+                                </div>
+
+                                <!-- Due Date -->
+                                {% if task.due_date %}
+                                <span class="{% if task.is_overdue %}text-red-600{% else %}text-gray-600{% endif %}">
+                                    {{ task.due_date|date:"M d" }}
+                                </span>
+                                {% endif %}
+                            </div>
+
+                            <!-- Task Meta -->
+                            <div class="mt-2 flex items-center space-x-3 text-xs text-gray-500">
+                                {% if task.comments.count > 0 %}
+                                <span class="flex items-center">
+                                    <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path>
+                                    </svg>
+                                    {{ task.comments.count }}
+                                </span>
+                                {% endif %}
+                                {% if task.attachments.count > 0 %}
+                                <span class="flex items-center">
+                                    <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path>
+                                    </svg>
+                                    {{ task.attachments.count }}
+                                </span>
+                                {% endif %}
+                            </div>
+                        </a>
+                    </div>
+                    {% empty %}
+                    <p class="text-gray-400 text-sm text-center py-4">No tasks yet</p>
+                    {% endfor %}
+                </div>
+
+                <!-- Add Task Button -->
+                <a href="{% url 'create_task' list.id %}" 
+                   class="block mt-3 text-center py-2 text-gray-600 hover:bg-gray-200 rounded-lg transition">
+                    + Add Task
+                </a>
+            </div>
+            {% empty %}
+            <div class="flex-1 flex items-center justify-center">
+                <div class="text-center">
+                    <p class="text-gray-500 mb-4">No lists yet. Create your first list!</p>
+                    <a href="{% url 'create_list' project.id %}" 
+                       class="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition">
+                        Create List
+                    </a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Drag and Drop Functionality
+    let draggedTask = null;
+
+    document.querySelectorAll('.task-card').forEach(card => {
+        card.addEventListener('dragstart', function(e) {
+            draggedTask = this;
+            this.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+        });
+
+        card.addEventListener('dragend', function() {
+            this.classList.remove('dragging');
+        });
+    });
+
+    document.querySelectorAll('.task-container').forEach(container => {
+        container.addEventListener('dragover', function(e) {
+            e.preventDefault();
+            this.classList.add('drag-over');
+            return false;
+        });
+
+        container.addEventListener('dragleave', function() {
+            this.classList.remove('drag-over');
+        });
+
+        container.addEventListener('drop', function(e) {
+            e.preventDefault();
+            this.classList.remove('drag-over');
+            
+            if (draggedTask) {
+                const taskId = draggedTask.getAttribute('data-task-id');
+                const newListId = this.getAttribute('data-list-id');
+                
+                // Move the task in the DOM
+                this.appendChild(draggedTask);
+                
+                // Send AJAX request to update backend
+                fetch('{% url "move_task" %}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': '{{ csrf_token }}'
+                    },
+                    body: JSON.stringify({
+                        task_id: taskId,
+                        new_list_id: newListId,
+                        new_order: 0
+                    })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        console.log('Task moved successfully');
+                    }
+                })
+                .catch(error => console.error('Error:', error));
+            }
+            
+            return false;
+        });
+    });
+</script>
+{% endblock %}
